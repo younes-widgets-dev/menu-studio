@@ -1414,6 +1414,7 @@ namespace MenuStudio
             if (!first) tray.ShowBalloonTip(5000, "Menu Studio active", Hook.Installed ? "Desktop right-click menu is replaced. Shift+right-click = Windows menu." : "Hook NOT installed. Open Settings to see the status.", Hook.Installed ? ToolTipIcon.Info : ToolTipIcon.Warning);
             if (first) { tray.ShowBalloonTip(8000, "Menu Studio is running", "Right-click an empty spot on the desktop. Hold Shift for the normal Windows menu. Click this icon to customize.", ToolTipIcon.Info); SettingsForm.ShowIt(); }
             Application.ApplicationExit += delegate { Hook.Remove(); };
+            Common.Slim.Start();
             Application.Run();
             mx.ReleaseMutex();
         }
@@ -1438,7 +1439,27 @@ namespace MenuStudio
             }
             catch { }
         }
-        public static void SetAutostart(bool on) { SetAutostartRaw(on); if (on) Approve(); }
+        public static void SetAutostart(bool on) { SetAutostartRaw(on); if (on) { Approve(); Boost(); } else { try { System.Diagnostics.ProcessStartInfo q = new System.Diagnostics.ProcessStartInfo("schtasks.exe", "/delete /tn \"MenuStudio_Logon\" /f"); q.CreateNoWindow = true; q.UseShellExecute = false; System.Diagnostics.Process.Start(q); } catch { } } }
+        // Start faster at logon: no Windows startup-apps delay, plus a logon task (runs at once, not after the desktop settles).
+        public static void Boost()
+        {
+            try { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize")) k.SetValue("StartupDelayInMSec", 0, RegistryValueKind.DWord); } catch { }
+            try
+            {
+                string exe = Application.ExecutablePath; string key = "MenuStudio_Task" + exe.GetHashCode();
+                using (RegistryKey k = Registry.CurrentUser.CreateSubKey(@"Software\MenuStudio")) { if ((k.GetValue("TaskFor") as string) == exe) return; k.SetValue("TaskFor", exe); }
+                System.Threading.ThreadPool.QueueUserWorkItem(delegate
+                {
+                    try
+                    {
+                        System.Diagnostics.ProcessStartInfo q = new System.Diagnostics.ProcessStartInfo("schtasks.exe", "/create /tn \"MenuStudio_Logon\" /tr \"\\\"" + exe + "\\\"\" /sc onlogon /delay 0000:00 /rl limited /f");
+                        q.CreateNoWindow = true; q.UseShellExecute = false; System.Diagnostics.Process.Start(q);
+                    }
+                    catch { }
+                });
+            }
+            catch { }
+        }
         static void SetAutostartRaw(bool on)
         {
             try { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKey, true)) { if (on) k.SetValue("MenuStudio", "\"" + Application.ExecutablePath + "\""); else k.DeleteValue("MenuStudio", false); } } catch { }
