@@ -1398,7 +1398,7 @@ namespace MenuStudio
             if (first) { SetAutostart(true); Settings.Set("autostart_init", true); Settings.Save(); } else { AutoDiag(); if (IsAutostart()) SetAutostart(true); }
             sync = new Control(); sync.CreateControl(); IntPtr h = sync.Handle;
             Hook.Enabled = Cfg.B("enable"); Hook.shiftNative = Cfg.B("shiftnative"); Hook.Install(sync); MenuForm.Stale = true; Hook.Post(MenuForm.Prewarm);
-            tray = new NotifyIcon(); tray.Icon = SystemIcons.Application; tray.Text = "Menu Studio"; tray.Visible = true;
+            tray = new NotifyIcon(); tray.Icon = Common.AppIcon.Get(); tray.Text = "Menu Studio"; tray.Visible = true;
             try { TrayGuard.Install(); } catch { }
             ContextMenuStrip m = new ContextMenuStrip();
             m.Items.Add("Customize menu...", null, delegate { SettingsForm.ShowIt(); });
